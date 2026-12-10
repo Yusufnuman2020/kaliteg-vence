@@ -1,0 +1,46 @@
+name: API Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Testleri çalıştır (yerel sahte sunucu)
+        run: pytest
+      - name: Hata enjeksiyonu analizi
+        run: python scripts/run_fault_injection.py
+      - name: Raporları yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-py${{ matrix.python-version }}
+          path: reports/
+
+  # Gerçek API'ye karşı (opsiyonel, elle tetiklenir)
+  live:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      API_BASE_URL: https://jsonplaceholder.typicode.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: pytest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: live-reports, path: reports/ }
